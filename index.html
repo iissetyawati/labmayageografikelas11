@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lab Maya Geografi XI: Lingkungan dan Kependudukan</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#06211f}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#0d1b1e}
+#app{position:absolute;left:50%;top:50%;width:1280px;height:720px;background:#dfe9e6;display:grid;grid-template:76px 1fr/290px 660px 1fr;gap:8px;padding:0 8px 8px}
+header{grid-column:1/4;margin:0 -8px;background:#0b3d3a;color:#fff;padding:8px 16px;display:flex;align-items:center;gap:16px}
+h1{font-size:19px;width:270px;line-height:1.2}h1 small{display:block;font-size:12px;font-weight:400}
+#steps{flex:1;display:flex;gap:4px;list-style:none}
+#steps li{flex:1;font-size:12px;padding:6px 4px;text-align:center;border:2px solid #7fb5ad;border-radius:6px}
+#steps li.on{background:#ffb000;border-color:#ffb000;color:#000;font-weight:700}
+#prog{width:120px;font-size:13px;text-align:right}
+.bar{height:10px;background:#fff;border-radius:5px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;width:0;background:#ffb000}
+section{background:#fff;border-radius:10px;padding:10px;min-height:0;display:flex;flex-direction:column;gap:6px}
+.scroll{overflow:auto;flex:1;display:flex;flex-direction:column;gap:6px;-webkit-overflow-scrolling:touch}
+h2{font-size:14px}p,.note{font-size:12.5px;line-height:1.4}
+button{font:inherit;font-size:13px;cursor:pointer;border:2px solid #0b3d3a;background:#fff;color:#0d1b1e;border-radius:7px;padding:6px 8px;min-height:34px}
+button:focus-visible{outline:3px solid #d9480f}
+button.sel{background:#0b3d3a;color:#fff}
+button.main{background:#ffb000;border-color:#8a5a00;font-weight:700;font-size:15px}
+button:disabled{opacity:.45;cursor:default}
+.tabs{display:flex;gap:4px}.tabs button{flex:1;padding:4px}
+.card{text-align:left;display:flex;gap:8px;align-items:center;flex:none}
+.card b{display:block}.card span.i{font-size:22px}.card small{font-size:11px}
+.mat{touch-action:none}
+label{font-size:13px;font-weight:600;display:block}
+input[type=range]{width:100%;height:32px;accent-color:#0b3d3a}
+#scene{width:640px;height:400px;border-radius:8px;display:block;border:3px solid #0b3d3a}
+#scene.over{border-color:#ffb000;border-style:dashed}
+#scene g[data-k]{cursor:pointer}
+#coach{background:#fff3cd;border-left:6px solid #ffb000;padding:6px 10px;font-size:13px;height:50px;overflow:auto}
+#gauges{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.g{border:2px solid #cbd8d5;border-radius:7px;padding:4px;font-size:11px;text-align:center}.g b{display:block;font-size:19px}
+.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{border:1px solid #9db3ae;padding:4px;text-align:center}td:first-child{text-align:left}
+td.best{background:#c3f0ca;font-weight:700}
+textarea,select{font:inherit;font-size:13px;width:100%;border:2px solid #0b3d3a;border-radius:6px;padding:6px}
+.check{font-weight:400}
+.ghost{position:fixed;pointer-events:none;font-size:42px;transform:translate(-50%,-50%);z-index:9}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<h1>Lab Maya: Kota Lestari<small>Geografi Fase F, Kelas XI. Lingkungan dan Kependudukan</small></h1>
+<ol id="steps"></ol>
+<div id="prog"><span></span><div class="bar"><i></i></div></div>
+<button id="reset">Ulangi</button>
+</header>
+<section>
+<div class="tabs" id="ltabs"></div>
+<div class="scroll" id="left"></div>
+</section>
+<section>
+<div id="coach" aria-live="polite"></div>
+<svg id="scene" viewBox="0 0 640 400" role="img" aria-label="Area eksperimen: kawasan kota"></svg>
+<div id="gauges"></div>
+<div class="row"><span class="note" id="year"></span><button class="main" id="run">▶ Jalankan simulasi</button></div>
+</section>
+<section>
+<div class="tabs" id="rtabs"></div>
+<div class="scroll" id="right"></div>
+</section>
+</div>
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var TOOLS=[["udara","📡","Sensor udara","Mengukur kualitas udara"],["air","🧪","Kit uji air","Mengukur kualitas air sungai"],["sampah","⚖️","Timbangan sampah","Mengukur sampah terkelola"],["drone","🛸","Drone pemetaan","Mengukur ruang hijau dan hunian"],["sensus","📋","Lembar sensus","Menghitung jumlah penduduk"]];
+var MATS=[["rth","🌳","Ruang terbuka hijau",30],["bank","♻️","Bank sampah / TPS 3R",20],["bus","🚌","Transportasi umum",35],["ipal","🚰","IPAL komunal",30],["kb","👪","Program KB dan pendidikan",20],["rusun","🏢","Hunian vertikal",35]];
+var VARS=[["g","Pertumbuhan alami (% per tahun)",0,3,.1],["m","Migrasi masuk (% per tahun)",0,3,.1],["ind","Aktivitas industri (0–100)",0,100,5],["aw","Partisipasi warga (0–100)",0,100,5],["t","Lama simulasi (tahun)",5,30,5]];
+var IND=[["udara","Udara","udara"],["air","Air","air"],["sampah","Sampah","sampah"],["hijau","Ruang hijau","drone"],["huni","Hunian","drone"],["pop","Penduduk","sensus"]];
+var S;
+function init(){S={tools:{},mats:{},v:{g:1.5,m:1,ind:50,aw:50,t:15},year:0,runs:[],n:0,lt:"alat",rt:"hasil",touched:false,usedMat:false,running:false,done:false,text:"",pick:"",pil:{}};clearInterval(S_timer);renderAll();say("Mulai dengan memilih minimal 3 alat ukur di panel kiri. Indikator tanpa alat akan tampil sebagai “?”.")}
+var S_timer;
+function say(t){$("#coach").textContent=t}
+function count(o){return Object.keys(o).filter(function(k){return o[k]}).length}
+function cost(){return MATS.reduce(function(a,m){return a+(S.mats[m[0]]?m[3]:0)},0)}
+function cl(x){return Math.max(0,Math.min(100,Math.round(x)))}
+function model(y){
+ var v=S.v,M=S.mats,e=.5+v.aw/200,k=Math.min(1,y/5)*e;
+ function on(n){return M[n]?k:0}
+ var r=v.g+v.m-1.1*on("kb"),pop=Math.round(10000*Math.pow(1+r/100,y)),p=pop/10000-1;
+ var o={pop:pop,
+ udara:cl(82-22*p-v.ind*.25-y*.2+14*on("rth")+18*on("bus")),
+ air:cl(80-25*p-v.ind*.2-y*.2+28*on("ipal")+8*on("bank")+4*on("rth")),
+ sampah:cl(55+v.aw*.15-32*p-y*.3+38*on("bank")),
+ hijau:cl(42-14*p-v.ind*.08-y*.25+38*on("rth")+10*on("rusun")),
+ huni:cl(75-38*p+28*on("rusun")+4*on("kb"))};
+ o.ilk=Math.round((o.udara+o.air+o.sampah+o.hijau+o.huni)/5);
+ return o}
+/* ---------- area eksperimen ---------- */
+function rect(x,y,w,h,f){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+f+'"/>'}
+function circ(x,y,r,f,o){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" opacity="'+(o||1)+'"/>'}
+function txt(x,y,t,s){return '<text x="'+x+'" y="'+y+'" font-size="'+(s||12)+'" font-weight="700" text-anchor="middle" fill="#0d1b1e">'+t+'</text>'}
+function mix(a,b,q){return "rgb("+a.map(function(c,i){return Math.round(c+(b[i]-c)*q)}).join(",")+")"}
+function grp(k,c){return '<g data-k="'+k+'" tabindex="0">'+c+'</g>'}
+function scene(){
+ var d=model(S.year),h="",i,x,y,c;
+ h+=grp("udara",rect(0,0,640,400,mix([150,140,125],[160,215,245],d.udara/100))+circ(590,45,24,"#ffcc33")+txt(320,22,"Udara"));
+ h+=rect(0,150,640,250,mix([180,155,110],[145,195,110],d.hijau/100));
+ c=rect(20,110,110,80,"#6b6f76")+rect(35,60,18,50,"#8d4a3a")+rect(85,75,18,35,"#8d4a3a");
+ for(i=0;i<Math.round(S.v.ind/8);i++)c+=circ(45+(i%3)*25+i*4,50-(i%4)*9,11+i%3*3,"#555",.55);
+ h+=grp("udara",c+txt(75,205,"Pabrik"));
+ c="";var n=Math.min(36,Math.round(d.pop/700));
+ for(i=0;i<n;i++){x=170+(i%9)*37;y=140+Math.floor(i/9)*34;c+=rect(x,y+10,26,18,"#fff4dc")+'<path d="M'+(x-3)+' '+(y+11)+'l16-12 16 12z" fill="#c0442b"/>'}
+ h+=grp("huni",c+txt(335,128,"Permukiman: "+d.pop.toLocaleString("id-ID")+" jiwa"));
+ c="";n=Math.round(d.hijau/5);
+ for(i=0;i<n;i++){x=520+(i%4)*30;y=130+Math.floor(i/4)*29;c+=rect(x-2,y,4,13,"#6d4522")+circ(x,y-4,12,"#1f7a3a")}
+ h+=grp("hijau",c+rect(510,115,120,1,"transparent"));
+ if(S.mats.rusun)h+=grp("huni",rect(510,235,50,65,"#e8eef2")+txt(535,252,"▦▦",16)+txt(535,272,"▦▦",16)+txt(535,292,"Rusun",11));
+ if(S.mats.bank)h+=grp("sampah",rect(20,245,100,50,"#2f9e74")+txt(70,275,"♻️ Bank sampah",11));
+ if(S.mats.ipal)h+=grp("air",rect(140,290,80,30,"#7ec8e3")+txt(180,310,"IPAL"));
+ if(S.mats.kb)h+=grp("pop",rect(575,240,58,55,"#ffd6e0")+txt(604,264,"👪",18)+txt(604,286,"Posyandu",10));
+ h+=rect(0,222,640,16,"#4b5258");
+ if(S.mats.bus)h+=grp("udara",rect(300,212,70,24,"#ffb000")+circ(315,238,6,"#111")+circ(355,238,6,"#111")+txt(335,229,"BUS"));
+ c='<path d="M0 340Q160 310 320 345T640 335V400H0z" fill="'+mix([105,80,50],[35,140,215],d.air/100)+'"/>';
+ h+=grp("air",c+txt(320,385,"Sungai"));
+ c=rect(230,250,240,55,"transparent");n=Math.round((100-d.sampah)/3);
+ for(i=0;i<n;i++)c+=circ(235+(i*67)%230,255+(i*29)%48+(i%2)*4,6,i%2?"#333":"#7a4f9a");
+ h+=grp("sampah",c+txt(350,318,"Sampah tercecer"));
+ $("#scene").innerHTML=h;
+ $("#gauges").innerHTML=IND.map(function(q){var ok=S.tools[q[2]],val=d[q[0]];
+  return '<div class="g">'+q[1]+'<b style="color:'+(!ok||q[0]=="pop"?"#0d1b1e":val<40?"#b00020":val<65?"#8a5a00":"#086b2c")+'">'+(ok?val.toLocaleString("id-ID"):"?")+'</b>'+(q[0]=="pop"?"jiwa":"skor/100")+'</div>'}).join("");
+ $("#year").textContent="Tahun ke-"+S.year+" dari "+S.v.t+". Anggaran terpakai "+cost()+"/100."}
+/* ---------- panel kiri ---------- */
+function tabs(el,list,cur,fn){el.innerHTML="";list.forEach(function(t){var b=document.createElement("button");b.textContent=t[1];if(t[0]==cur)b.className="sel";b.onclick=function(){fn(t[0])};el.appendChild(b)})}
+function left(){
+ tabs($("#ltabs"),[["alat","1. Alat"],["bahan","2. Bahan"],["var","3. Variabel"]],S.lt,function(k){S.lt=k;left()});
+ var L=$("#left");L.innerHTML="";
+ function add(html){var d=document.createElement("div");d.innerHTML=html;var e=d.firstChild;L.appendChild(e);return e}
+ if(S.lt=="alat")TOOLS.forEach(function(t){var b=add('<button class="card'+(S.tools[t[0]]?" sel":"")+'"><span class="i">'+t[1]+'</span><span><b>'+t[2]+'</b><small>'+t[3]+'</small></span></button>');
+  b.onclick=function(){if(S.running)return;S.tools[t[0]]=!S.tools[t[0]];say(t[2]+(S.tools[t[0]]?" dipakai. "+t[3]+".":" disimpan kembali.")+(count(S.tools)>=3?" Lanjutkan ke Bahan atau Variabel.":""));renderAll()}});
+ if(S.lt=="bahan"){add('<p>Seret program ke area kota, atau ketuk. Anggaran 100 poin. Ketuk lagi untuk mencabut.</p>');
+  MATS.forEach(function(m){var b=add('<button class="card mat'+(S.mats[m[0]]?" sel":"")+'"><span class="i">'+m[1]+'</span><span><b>'+m[2]+'</b><small>Biaya '+m[3]+' poin</small></span></button>');drag(b,m)})}
+ if(S.lt=="var")VARS.forEach(function(q){var w=add('<div><label>'+q[1]+': <output>'+S.v[q[0]]+'</output><input type="range" aria-label="'+q[1]+'" min="'+q[2]+'" max="'+q[3]+'" step="'+q[4]+'" value="'+S.v[q[0]]+'"></label></div>');
+  w.querySelector("input").oninput=function(){if(S.running){this.value=S.v[q[0]];return}S.v[q[0]]=+this.value;w.querySelector("output").textContent=this.value;S.touched=true;S.year=0;
+   var p=model(S.v.t);say("Perkiraan tahun ke-"+S.v.t+": "+(S.tools.sensus?p.pop.toLocaleString("id-ID")+" jiwa. ":"pakai lembar sensus untuk melihat penduduk. ")+"Jalankan simulasi untuk mengamati dampaknya.");scene();steps()}})}
+function toggle(m,forceOn){
+ if(S.running)return;
+ if(S.mats[m[0]]&&!forceOn){S.mats[m[0]]=false;say(m[2]+" dicabut.")}
+ else if(!S.mats[m[0]]){if(cost()+m[3]>100){say("Anggaran tidak cukup untuk "+m[2]+". Cabut program lain dan tentukan prioritas.");return}S.mats[m[0]]=true;say(m[2]+" dibangun. Dampaknya terlihat bertahap selama 5 tahun simulasi.")}
+ S.year=0;renderAll()}
+function drag(b,m){var sx,sy,g=null,moved=false;
+ b.onpointerdown=function(e){sx=e.clientX;sy=e.clientY;moved=false;b.setPointerCapture(e.pointerId)};
+ b.onpointermove=function(e){if(!b.hasPointerCapture(e.pointerId))return;
+  if(!g&&Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>12){g=document.createElement("div");g.className="ghost";g.textContent=m[1];document.body.appendChild(g);moved=true}
+  if(g){g.style.left=e.clientX+"px";g.style.top=e.clientY+"px";$("#scene").classList.toggle("over",inside(e))}};
+ b.onpointerup=function(e){if(!g)return;g.remove();g=null;$("#scene").classList.remove("over");if(inside(e))toggle(m,true)};
+ b.onpointercancel=function(){if(g)g.remove();g=null;$("#scene").classList.remove("over")};
+ b.onclick=function(){if(!moved)toggle(m);moved=false}}
+function inside(e){var r=$("#scene").getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom}
+/* ---------- simulasi ---------- */
+$("#run").onclick=function(){
+ if(S.running)return;
+ if(count(S.tools)<3){S.lt="alat";left();say("Pilih minimal 3 alat ukur dulu agar hasil dapat diamati.");return}
+ S.running=true;S.year=0;$("#run").disabled=true;say("Simulasi berjalan. Amati langit, sungai, sampah, pohon, dan permukiman.");
+ S_timer=setInterval(function(){S.year++;scene();if(S.year>=S.v.t){clearInterval(S_timer);finish()}},Math.max(100,3000/S.v.t))};
+function finish(){
+ S.running=false;$("#run").disabled=false;if(count(S.mats))S.usedMat=true;
+ var key=JSON.stringify([S.v,MATS.map(function(m){return !!S.mats[m[0]]}),TOOLS.map(function(t){return !!S.tools[t[0]]})]);
+ var old=S.runs.filter(function(r){return r.key==key})[0];
+ if(!old){var r={key:key,name:"ABC".charAt(S.n%3),d:model(S.v.t),t:S.v.t,v:JSON.parse(key)[0],tools:JSON.parse(JSON.stringify(S.tools)),mats:MATS.filter(function(m){return S.mats[m[0]]}).map(function(m){return m[2]})};S.runs[S.n%3]=r;S.n++;old=r}
+ S.rt=S.runs.length>1?"banding":"hasil";
+ var low=IND.slice(0,5).filter(function(q){return S.tools[q[2]]}).sort(function(a,b){return old.d[a[0]]-old.d[b[0]]})[0];
+ say("Skenario "+old.name+" tersimpan. Indikator terukur terlemah: "+low[1]+" ("+old.d[low[0]]+"). "+(S.runs.length<2?"Ubah program atau satu variabel, lalu jalankan lagi sebagai pembanding.":"Bandingkan hasilnya di panel kanan."));
+ renderAll()}
+/* ---------- panel kanan ---------- */
+function status(x){return x<40?"kritis":x<65?"perlu perbaikan":"baik"}
+function val(r,q){return S.runs&&r.tools[q[2]]?r.d[q[0]]:"?"}
+function right(){
+ tabs($("#rtabs"),[["hasil","Hasil"],["banding","Bandingkan"],["simpul","Kesimpulan"]],S.rt,function(k){S.rt=k;right()});
+ var R=$("#right"),h="";
+ if(!S.runs.length){R.innerHTML='<p>Belum ada hasil pengamatan. Pilih alat, atur eksperimen, lalu jalankan simulasi.</p>';return}
+ if(S.rt=="hasil"){var r=S.runs[(S.n-1)%3];
+  h='<h2>Pengamatan skenario '+r.name+' (tahun ke-'+r.t+')</h2><table>'+IND.map(function(q){var v=val(r,q);return '<tr><td>'+q[1]+'</td><td>'+v.toLocaleString("id-ID")+'</td><td>'+(v==="?"?"tidak diukur":q[0]=="pop"?"jiwa":status(v))+'</td></tr>'}).join("")+'</table><p>Program: '+(r.mats.join(", ")||"tidak ada (pembanding awal)")+'.</p><p>Pertumbuhan '+r.v.g+'%, migrasi '+r.v.m+'%, industri '+r.v.ind+', partisipasi '+r.v.aw+'.</p><p>Ketuk bagian kota untuk melihat penjelasan sebab dan akibat.</p>'}
+ if(S.rt=="banding"){
+  h='<h2>Perbandingan skenario</h2><table><tr><th>Indikator</th>'+S.runs.map(function(r){return "<th>"+r.name+"</th>"}).join("")+'</tr>'+IND.concat([["ilk","Indeks kelestarian",""]]).map(function(q){
+   var vs=S.runs.map(function(r){return q[0]=="ilk"?r.d.ilk:val(r,q)}),nums=vs.filter(function(x){return x!=="?"}),best=q[0]!="pop"&&nums.length>1?Math.max.apply(null,nums):null;
+   return "<tr><td>"+q[1]+"</td>"+vs.map(function(x){return '<td class="'+(x===best?"best":"")+'">'+x.toLocaleString("id-ID")+"</td>"}).join("")+"</tr>"}).join("")+'</table>'+S.runs.map(function(r){return '<p><b>'+r.name+'</b> ('+r.t+' th; tumbuh '+r.v.g+'%, migrasi '+r.v.m+'%, industri '+r.v.ind+', partisipasi '+r.v.aw+'): '+(r.mats.join(", ")||"tanpa program")+'</p>'}).join("")+(S.runs.length<2?'<p>Jalankan satu skenario lagi untuk membandingkan.</p>':'<p>Indeks kelestarian adalah rata-rata lima skor. Maksimal 3 skenario; yang terlama diganti.</p>')}
+ if(S.rt=="simpul"){
+  if(S.runs.length<2){R.innerHTML='<p>Kesimpulan terbuka setelah kamu membandingkan minimal 2 skenario.</p>';return}
+  h='<label>Skenario paling berkelanjutan<select id="pick"><option value="">Pilih</option>'+S.runs.map(function(r){return '<option'+(S.pick==r.name?" selected":"")+'>'+r.name+'</option>'}).join("")+'</select></label><label>Rumusan solusimu<textarea id="tx" rows="6" placeholder="Masalah utama ... Solusi yang saya usulkan ... Buktinya dari data ... Dampak jangka panjang ..."></textarea></label><h2>Aspek yang sudah kamu pertimbangkan</h2>'+[["l","Lingkungan"],["s","Sosial"],["e","Ekonomi"]].map(function(a){return '<label class="check"><input type="checkbox" data-p="'+a[0]+'"'+(S.pil[a[0]]?" checked":"")+'> '+a[1]+'</label>'}).join("")+'<button class="main" id="kirim">Simpan kesimpulan</button><div id="fb" class="note"></div>'}
+ R.innerHTML=h;
+ if(S.rt=="simpul"){$("#tx").value=S.text;
+  $("#tx").oninput=function(){S.text=this.value;S.done=false;$("#fb").textContent="";steps()};
+  $("#pick").onchange=function(){S.pick=this.value;S.done=false;$("#fb").textContent="";steps()};
+  [].forEach.call(R.querySelectorAll("[data-p]"),function(c){c.onchange=function(){S.pil[c.getAttribute("data-p")]=c.checked;S.done=false;$("#fb").textContent="";steps()}});
+  $("#kirim").onclick=conclude;if(S.done)report()}}
+function conclude(){
+ if(!S.pick||S.text.trim().length<60||count(S.pil)<3){$("#fb").textContent="Lengkapi: pilih skenario, tulis solusi minimal 60 karakter, dan pertimbangkan ketiga aspek.";return}
+ S.done=true;report();steps();say("Eksperimen selesai. Bacakan atau salin kesimpulanmu untuk didiskusikan.")}
+function report(){
+ var r=S.runs.filter(function(x){return x.name==S.pick})[0];if(!r)return;
+ var top=Math.max.apply(null,S.runs.map(function(x){return x.d.ilk}));
+ $("#fb").textContent="Tersimpan. Skenario "+r.name+" memiliki indeks "+r.d.ilk+". "+(r.d.ilk<top?"Ada skenario dengan indeks lebih tinggi; jelaskan alasan pilihanmu.":"Ini indeks tertinggi yang kamu uji.")+(count(r.tools)<5?" Tidak semua indikator diukur, jadi buktimu belum lengkap.":"")+" Refleksi: siapa yang membiayai, merawat, dan terdampak oleh solusimu?"}
+/* ---------- progres ---------- */
+function steps(){
+ var list=[["Pilih alat",count(S.tools)>=3],["Pilih bahan",count(S.mats)>0||S.usedMat],["Atur variabel",S.touched],["Jalankan",S.runs.length>0],["Bandingkan",S.runs.length>1],["Simpulkan",S.done]],cur=-1,n=0;
+ list.forEach(function(s,i){if(s[1])n++;else if(cur<0)cur=i});
+ $("#steps").innerHTML=list.map(function(s,i){return '<li class="'+(i==cur?"on":"")+'">'+(s[1]?"✔ ":(i+1)+". ")+s[0]+'</li>'}).join("");
+ var p=Math.round(n/6*100);$("#prog span").textContent="Progres "+p+"%";$("#prog i").style.width=p+"%"}
+var INFO={udara:"Udara dipengaruhi industri dan kepadatan kendaraan. Transportasi umum dan ruang hijau membantu.",air:"Air sungai tercemar limbah rumah tangga dan industri. IPAL dan pengelolaan sampah membantu.",sampah:"Makin banyak penduduk, makin banyak sampah. Bank sampah butuh partisipasi warga.",hijau:"Ruang hijau menyerap air dan polutan. Lahannya terdesak permukiman dan industri.",huni:"Kepadatan menurunkan kelayakan hunian. Hunian vertikal menghemat lahan.",pop:"Penduduk bertambah karena pertumbuhan alami dan migrasi. Program KB dan pendidikan menekan pertumbuhan alami."};
+function inspect(e){var n=e.target;while(n&&n.id!="scene"){var k=n.getAttribute("data-k");if(k){say(INFO[k]);return}n=n.parentNode}}
+$("#scene").onclick=inspect;
+$("#scene").onkeydown=function(e){if(e.key=="Enter")inspect(e)};
+function renderAll(){left();right();scene();steps()}
+$("#reset").onclick=function(){$("#run").disabled=false;init()};
+function fit(){var s=Math.min(window.innerWidth/1280,window.innerHeight/720);$("#app").style.transform="translate(-50%,-50%) scale("+s+")"}
+window.addEventListener("resize",fit);fit();init();
+})();
+</script>
+</body>
+</html>
